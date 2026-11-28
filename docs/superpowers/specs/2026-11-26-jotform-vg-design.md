@@ -161,7 +161,7 @@ reports.
 | `reportingTag` | Question 13, `date`, as given. Its meaning is a question for the customer. |
 | `volunteerMatch`, `memberMatch` | How the person was found: `remembered`, `email`, `name-village`, `name-elsewhere`, or NULL when not matched. `name-elsewhere` means the person is outside the form's village. |
 | `held` | NULL when the report counts; otherwise why it does not: `name`, `date`, `ignored`, `unreadable`. |
-| `dateDecision`, `dateDecidedAt`, `dateDecidedUserId` | Staff's answer on a questionable date: `accept` (the report counts) or `ignore` (it never counts). NULL until answered. The sync never writes these. |
+| `decision`, `decidedAt`, `decidedUserId` | Staff's decision on the report: `accept` (a questionable date counts) or `ignore` (the report never counts; set from a date hold, or for one report of a name hold). NULL until answered. The sync never writes these. |
 
 `fuzzyVolunteerName` and `fuzzyMemberName` are dropped (prototype only).
 Columns the sync may leave empty on an unreadable submission
@@ -192,7 +192,7 @@ replaces the row, and the change is in `audit_event`.
 | `kind` | `name` (one per role + nameKey + villageId), `date` (one per submission), or `unreadable` (one per submission, for the engineer). |
 | `role`, `nameKey`, `villageId`, `rawName` | For `name` holds. `rawName` is one typed spelling, for display. |
 | `submissionId` | For `date` and `unreadable` holds. |
-| `detail` | JSON. For a name hold: `candidates` (person ids, possibly empty), `reportCount`, `firstVisit`, `lastVisit`, `email` if one is on the reports. For a date hold: `visitDate`, `submittedAt`, `rule`. |
+| `detail` | JSON. For a name hold: `candidates` (person ids, possibly empty), `reportCount`, `submissionIds` (the reports it covers, in the order sent), `firstVisit`, `lastVisit`, `email` if one is on the reports. For a date hold: `visitDate`, `submittedAt`, `rule`. |
 | `state` | `open` or `closed`. The sync closes a hold when its cause goes away (a resolution arrived, the report was edited or deleted). |
 | `firstSeenAt`, `lastSeenAt`, `closedAt` | |
 
@@ -220,13 +220,13 @@ Paths are a proposal; follow the app's OpenAPI conventions.
 | Endpoint | Caller | Does |
 |---|---|---|
 | `GET /friends/sync/state` | sync | `{ cursor, count }`: the greatest of `jotformCreatedAt` and `jotformUpdatedAt` across all rows, and the row count. The cursor is derived from VG, not stored separately. |
-| `GET /friends/sync/submissions` | sync | Every row's `id`, `jotformCreatedAt`, `jotformUpdatedAt`, typed names and parts, email, village, visit date, match columns, `held`, `dateDecision`. For the nightly compare and for re-matching without asking JotForm. |
-| `PUT /friends/sync/submissions/{id}` | sync | Insert or replace one report (all columns above except `dateDecision*`, which it never touches). |
+| `GET /friends/sync/submissions` | sync | Every row's `id`, `jotformCreatedAt`, `jotformUpdatedAt`, typed names and parts, email, village, visit date, match columns, `held`, `decision`. For the nightly compare and for re-matching without asking JotForm. |
+| `PUT /friends/sync/submissions/{id}` | sync | Insert or replace one report (all columns above except `decision*`, which it never touches). |
 | `DELETE /friends/sync/submissions/{id}` | sync | Remove a report deleted in JotForm. |
 | `GET /friends/sync/name-matches` | sync | All remembered answers. |
 | `PUT /friends/sync/holds` | sync | Upsert open holds by subject and close the ones not in the body: the full set of open holds after a pass. |
 | `GET /friends/sync/holds` | staff | Holds, with the persons named in `candidates` (as `/sync/holds` returns them). Filter by `state`. |
-| `POST /friends/sync/holds/{holdId}/resolution` | staff | Name hold: `{ personId }` or `{ ignore: true }`, which writes `fcv_name_match`. Date hold: `{ accept: true }` or `{ ignore: true }`, which sets `dateDecision*` on the report. |
+| `POST /friends/sync/holds/{holdId}/resolution` | staff | Name hold: `{ personId }` or `{ ignore: true }`, which writes `fcv_name_match`; or `{ submissionId, ignore }`, which ignores one of the hold's reports (or with `ignore: false` takes that back) and leaves the name open. Date hold: `{ accept: true }` or `{ ignore: true }`. Both report-level answers set `decision*` on the report. |
 
 The Friends read (`FriendService.getFriends`) adds `fcv.held IS NULL`, so
 held reports never reach any Friends view or download. The existing
@@ -285,7 +285,7 @@ rawName display path becomes unused but stays harmless.
 3. **Match the volunteer, then the member** (below).
 4. **Check the date** (below).
 5. `held` is set from the first that applies: `unreadable`, `ignored`
-   (either name is remembered as ignore, or `dateDecision = 'ignore'`),
+   (either name is remembered as ignore, or the report's `decision = 'ignore'`),
    `name` (either name is not matched), `date` (questionable with no
    decision). Otherwise NULL.
 6. `PUT` the row.
@@ -339,7 +339,7 @@ A report's date is **questionable** when the visit date is more than
 `DATE_AHEAD_DAYS` (default 1) after the submission's `created_at` date, or
 more than `DATE_BEHIND_DAYS` (default 90) before it. The defaults are the
 engineer's; the window is the customer's to set. A date hold is cleared by
-staff accepting it (`dateDecision = 'accept'`), by staff ignoring it
+staff accepting it (`decision = 'accept'`), by staff ignoring it
 (`'ignore'`: the report gets `held = 'ignored'` and never counts), or by an
 edit in JotForm that brings the date inside the window. A decision stays
 with the report through later edits. **(call)**

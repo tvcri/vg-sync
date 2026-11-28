@@ -24,12 +24,12 @@ const isIgnore = (r) => r?.ignore === true
 const personOf = (r) => (r && r.personId != null ? String(r.personId) : null)
 const howOf = (r) => (r && r.personId != null ? (r.how ?? null) : null)
 
-export function decideRow (parsed, volunteerMatch, memberMatch, dateDecision, settings) {
+export function decideRow (parsed, volunteerMatch, memberMatch, decision, settings) {
   let held = null
   if (parsed.unreadable) held = 'unreadable'
-  else if (isIgnore(volunteerMatch) || isIgnore(memberMatch) || dateDecision === 'ignore') held = 'ignored'
+  else if (isIgnore(volunteerMatch) || isIgnore(memberMatch) || decision === 'ignore') held = 'ignored'
   else if (personOf(volunteerMatch) === null || personOf(memberMatch) === null) held = 'name'
-  else if (dateDecision == null && questionableDate(parsed.visitDate, parsed.submittedAt, settings)) held = 'date'
+  else if (decision == null && questionableDate(parsed.visitDate, parsed.submittedAt, settings)) held = 'date'
 
   return {
     id: String(parsed.id),
@@ -140,12 +140,13 @@ export function collectHolds (decided, { priorReasons = new Map() } = {}) {
         if (!h) {
           h = {
             kind: 'name', role, nameKey: key, villageId, rawName: typed?.raw ?? '',
-            detail: { candidates: new Set(), reportCount: 0, firstVisit: null, lastVisit: null, email: null }
+            detail: { candidates: new Set(), reportCount: 0, submissionIds: [], firstVisit: null, lastVisit: null, email: null }
           }
           names.set(id, h)
         }
         for (const c of result.candidates ?? []) h.detail.candidates.add(String(c))
         h.detail.reportCount++
+        h.detail.submissionIds.push(String(row.id)) // in the order sent: the holds page lists the hold's reports
         const v = parsed.visitDate
         if (v != null) {
           if (h.detail.firstVisit === null || v < h.detail.firstVisit) h.detail.firstVisit = v

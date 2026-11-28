@@ -39,7 +39,7 @@ test('date decisions', () => {
   assert.equal(decideRow(p, ok('7'), ok('8'), 'ignore', settings).held, 'ignored')
 })
 
-test('row shape: strings, null ignore columns, no dateDecision', () => {
+test('row shape: strings, null ignore columns, no decision', () => {
   const r = decideRow(parsed({ id: 1001, villageId: 4 }), { ignore: true }, { personId: 8, how: 'email' }, null, settings)
   assert.equal(r.id, '1001')
   assert.equal(r.villageId, '4')
@@ -48,12 +48,12 @@ test('row shape: strings, null ignore columns, no dateDecision', () => {
   assert.equal(r.memberPersonId, '8')
   assert.equal(r.memberMatch, 'email')
   assert.equal(Object.keys(r).length, 24)
-  assert.ok(!('dateDecision' in r))
+  assert.ok(!('decision' in r))
 })
 
 test('rowFromStored round-trips the fields matching uses; stored unreadable stays', () => {
   const p = parsed()
-  const back = rowFromStored({ ...decideRow(p, ok('7'), ok('8'), null, settings), dateDecision: null })
+  const back = rowFromStored({ ...decideRow(p, ok('7'), ok('8'), null, settings), decision: null })
   for (const k of ['volunteer', 'member', 'volunteerEmail', 'villageId', 'visitDate', 'submittedAt', 'activityTypes']) {
     assert.deepEqual(back[k], p[k], k)
   }
@@ -92,7 +92,19 @@ test('three reports from one unmatched name make one name hold', () => {
   assert.equal(h.nameKey, nameKey('Jon Doe'))
   assert.equal(h.villageId, '4')
   assert.equal(h.rawName, 'Jon Doe')
-  assert.deepEqual(h.detail, { candidates: ['5', '6'], reportCount: 3, firstVisit: '2026-11-02', lastVisit: '2026-11-18', email: 'a@example.org' })
+  assert.deepEqual(h.detail, { candidates: ['5', '6'], reportCount: 3, submissionIds: ['1', '2', '3'], firstVisit: '2026-11-02', lastVisit: '2026-11-18', email: 'a@example.org' })
+})
+
+test('a report staff ignored leaves its name hold; ignoring the last one leaves no hold', () => {
+  const ignored = (id, o) => {
+    const p = parsed({ id, ...o })
+    return { parsed: p, row: decideRow(p, miss(), ok('8'), 'ignore', settings), volunteerResult: miss(), memberResult: ok('8') }
+  }
+  assert.equal(ignored('2', {}).row.held, 'ignored')
+  const holds = collectHolds([entry('1', {}, miss(), ok('8')), ignored('2', { visitDate: '2026-11-18' })])
+  assert.equal(holds.length, 1)
+  assert.deepEqual([holds[0].detail.reportCount, holds[0].detail.submissionIds], [1, ['1']])
+  assert.equal(collectHolds([ignored('1', {}), ignored('2', {})]).length, 0)
 })
 
 test('both names unmatched gives two holds; date and unreadable holds; sorted', () => {
@@ -135,9 +147,9 @@ test('legacy stored row (no name parts) is not re-decidable', () => {
 
 test('accepted-date counting row round-trips with no difference', () => {
   const p = parsed({ visitDate: '2026-12-30' })
-  const stored = { ...decideRow(p, ok('7'), ok('8'), 'accept', settings), dateDecision: 'accept' }
+  const stored = { ...decideRow(p, ok('7'), ok('8'), 'accept', settings), decision: 'accept' }
   assert.equal(stored.held, null)
-  const again = decideRow(rowFromStored(stored), ok('7'), ok('8'), stored.dateDecision, settings)
+  const again = decideRow(rowFromStored(stored), ok('7'), ok('8'), stored.decision, settings)
   assert.equal(rowsDiffer(stored, again), false)
 })
 

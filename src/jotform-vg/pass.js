@@ -105,7 +105,7 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
   function decide (parsed, storedRow, keep) {
     const volunteerResult = resolve('volunteer', parsed, keep)
     const memberResult = resolve('member', parsed, keep)
-    const row = decideRow(parsed, volunteerResult, memberResult, storedRow?.dateDecision ?? null, settings)
+    const row = decideRow(parsed, volunteerResult, memberResult, storedRow?.decision ?? null, settings)
     return { parsed, row, volunteerResult, memberResult, stored: storedRow ?? null }
   }
 

@@ -29,7 +29,7 @@ function jotformOver (state) {
 
 // An in-memory VG with the client's methods.
 function fakeVg ({ rows = [], nameMatches = [], people = persons, failPut = null, failDelete = null } = {}) {
-  const db = new Map(rows.map((r) => [String(r.id), { dateDecision: null, ...structuredClone(r) }]))
+  const db = new Map(rows.map((r) => [String(r.id), { decision: null, ...structuredClone(r) }]))
   nameMatches = structuredClone(nameMatches)
   people = structuredClone(people)
   const calls = { put: [], del: [], holds: [] }
@@ -52,7 +52,7 @@ function fakeVg ({ rows = [], nameMatches = [], people = persons, failPut = null
       const err = failPut?.(id, row)
       if (err) throw err
       const prev = db.get(id)
-      db.set(id, { ...structuredClone(row), activityTypes: row.activityTypes?.length ? [...row.activityTypes] : null, dateDecision: prev?.dateDecision ?? null })
+      db.set(id, { ...structuredClone(row), activityTypes: row.activityTypes?.length ? [...row.activityTypes] : null, decision: prev?.decision ?? null })
       return db.get(id)
     },
     async deleteSubmission (id) {
@@ -84,7 +84,7 @@ function legacy (n) {
     volunteerPersonId: '101', rawVolunteerName: null, volunteerFirst: null, volunteerLast: null, volunteerEmail: null,
     memberPersonId: '102', rawMemberName: null, memberFirst: null, memberLast: null, visitDate: '2026-11-01',
     timeSpentMinutes: 45, contactType: 'Phone call', activityTypes: null, activityOther: null, notes: 'Old.', reportingTag: null,
-    volunteerMatch: null, memberMatch: null, held: null, dateDecision: null
+    volunteerMatch: null, memberMatch: null, held: null, decision: null
   }
 }
 
@@ -334,7 +334,7 @@ test('a staff date decision stays with the report through a re-parse', async () 
   assert.equal(vg.db.get(sid(1)).held, 'date')
   assert.deepEqual(vg.calls.holds[0].map((h) => h.kind), ['date'])
   reset(vg)
-  vg.db.get(sid(1)).dateDecision = 'accept'
+  vg.db.get(sid(1)).decision = 'accept'
   await pass('full', jf, vg)
   assert.equal(vg.db.get(sid(1)).held, null)
   assert.deepEqual(vg.calls.holds, [[]])
