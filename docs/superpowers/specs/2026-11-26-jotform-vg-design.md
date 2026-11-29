@@ -448,8 +448,8 @@ or settled these; the man page, `docs/jotform-vg.1.md`, is current.
   summer.
 - **No `jotformCreatedAt` column.** `submittedAt` holds JotForm's
   `created_at` as given; `jotformUpdatedAt` holds `updated_at`.
-- **Permissions** are `fcv_sync:read`, `fcv_sync:write` and
-  `fcv_sync:resolve`.
+- **Permissions** are `fcv_hold:read`, `fcv_hold:write` and
+  `fcv_hold:resolve`.
 - **A guard trip refuses every write of that pass**, not only its
   deletions: a short full read, or one that would delete more than the
   allowed share, writes no rows, deletions or holds.
@@ -468,12 +468,12 @@ or settled these; the man page, `docs/jotform-vg.1.md`, is current.
   be changed through the API (409), so a wrong click is stuck until these
   endpoints exist. The sync already applies a changed answer to every
   report. Both endpoints **must ship with the holds page**, gated by
-  `fcv_sync:resolve` and audited (independent review, 2026-11-26).
+  `fcv_hold:resolve` and audited (independent review, 2026-11-26).
 - **What staff need to see holds.** `GET /friends/sync/holds` is gated by
-  `fcv_sync:read`, which also opens the sync's raw feed (every report
+  `fcv_hold:read`, which also opens the sync's raw feed (every report
   federation-wide, with notes and emails) and the remembered answers.
   Decide when the page assigns staff permissions; for example, let
-  `fcv_sync:resolve` alone read holds.
+  `fcv_hold:resolve` alone read holds.
 - **`submittedAt` time zone.** `GET /friends` declares `submittedAt` a UTC
   date-time, but the value is JotForm's Eastern wall-clock time, as the
   July prototype also stored it. Nothing reads it today; fix the label or

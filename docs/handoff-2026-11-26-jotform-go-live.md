@@ -155,8 +155,8 @@ From the design, with today's evidence:
 
 From the design's "Deferred" and the app's independent review: endpoints
 to change a remembered answer and a date decision after their hold closes
-(gated by `fcv_sync:resolve`, audited); which staff role gets
-`fcv_sync:read` / `fcv_sync:resolve` (today `fcv_sync:read` also opens the
+(gated by `fcv_hold:resolve`, audited); which staff role gets
+`fcv_hold:read` / `fcv_hold:resolve` (today `fcv_hold:read` also opens the
 sync's raw feed); the `submittedAt` time-zone label on `GET /friends`.
 
 ## Deferred minors from the build ledger
