@@ -111,7 +111,7 @@ export async function startService({ config, deps }) {
     stdout(`STARTUP VG signed in as ${me.username}`)
     let form
     try {
-      form = await withTries(() => jotform.ping(), { sleep, now, deadline })
+      form = await withTries((timeoutMs) => jotform.ping({ timeoutMs }), { sleep, now, deadline })
     } catch (err) {
       throw safeError(`JotForm not reached: ${describeError(err)}`)
     }

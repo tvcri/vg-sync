@@ -192,6 +192,41 @@ test('a full pass after a deletion deletes 1', async () => {
   assert.deepEqual(vg.calls.put, [])
 })
 
+test('with few reports stored, a full pass may still delete one', async () => {
+  // 7 of 8 is under 90%, and 1 deletion is over 10% of 8; one missing report is always allowed.
+  const state = { submissions: Array.from({ length: 8 }, (_, i) => sub(i + 1)) }
+  const jf = jotformOver(state)
+  const vg = fakeVg()
+  await pass('full', jf, vg)
+  reset(vg)
+  state.submissions.splice(2, 1)
+  const { counts } = await pass('full', jf, vg)
+  assert.equal(counts.deleted, 1)
+  assert.deepEqual(vg.calls.del, [sid(3)])
+})
+
+test('MIN_FULL_PERCENT 100 still allows one deletion', async () => {
+  const state = { submissions: Array.from({ length: 10 }, (_, i) => sub(i + 1)) }
+  const jf = jotformOver(state)
+  const vg = fakeVg()
+  await pass('full', jf, vg)
+  reset(vg)
+  state.submissions.splice(0, 1)
+  const { counts } = await pass('full', jf, vg, config({ minFullPercent: 100 }))
+  assert.equal(counts.deleted, 1)
+})
+
+test('with few reports stored, two missing are refused', async () => {
+  const state = { submissions: Array.from({ length: 8 }, (_, i) => sub(i + 1)) }
+  const jf = jotformOver(state)
+  const vg = fakeVg()
+  await pass('full', jf, vg)
+  reset(vg)
+  state.submissions.splice(2, 2)
+  await assert.rejects(pass('full', jf, vg), { message: 'full read returned 6 of 8 stored; nothing deleted' })
+  assert.deepEqual(vg.calls, { put: [], del: [], holds: [] })
+})
+
 test('a full read of 1 of 10 stored throws before any write', async () => {
   const state = { submissions: Array.from({ length: 10 }, (_, i) => sub(i + 1)) }
   const jf = jotformOver(state)
@@ -364,6 +399,20 @@ test('a person gone from VG is not kept: the report is re-matched', async () => 
   await pass('full', jf, vg)
   reset(vg)
   vg.people.splice(vg.people.findIndex((p) => p.personId === 102), 1)
+  await pass('full', jf, vg)
+  assert.deepEqual(vg.calls.put, [sid(1)])
+  assert.equal(vg.db.get(sid(1)).held, 'name')
+  assert.equal(vg.db.get(sid(1)).memberPersonId, null)
+})
+
+test('a person who no longer holds the role is not kept: the report is re-matched', async () => {
+  const jf = jotformOver({ submissions: [sub(1)] })
+  const vg = fakeVg()
+  await pass('full', jf, vg)
+  assert.equal(vg.db.get(sid(1)).memberPersonId, '102')
+  reset(vg)
+  // Still in VG, but no member record any more (now a volunteer only).
+  Object.assign(vg.people.find((p) => p.personId === 102), { memberStatus: null, volunteerStatus: 'Active' })
   await pass('full', jf, vg)
   assert.deepEqual(vg.calls.put, [sid(1)])
   assert.equal(vg.db.get(sid(1)).held, 'name')

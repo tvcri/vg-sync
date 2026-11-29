@@ -59,7 +59,11 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
     kind === 'change' ? vg.getState() : null
   ])
   const roster = buildRoster(persons)
-  const rosterIds = new Set(roster.map((p) => p.personId))
+  // Who still holds each role: a kept match needs the person to, as a fresh match would.
+  const holdsRole = {
+    member: new Set(roster.filter((p) => p.isMember).map((p) => p.personId)),
+    volunteer: new Set(roster.filter((p) => p.isVolunteer).map((p) => p.personId))
+  }
   const remembered = buildRemembered(nameMatches)
   const villagesByName = new Map(villages.map((v) => [v.name, String(v.villageId)]))
   const stored = byId(storedList)
@@ -80,9 +84,13 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
     fetched = byId(await jotform.listAll())
   }
 
+  // How many stored reports a full read may miss: the share MIN_FULL_PERCENT leaves, and always at least one,
+  // so a small table (or MIN_FULL_PERCENT=100) can still lose one deleted report. Integer arithmetic:
+  // 0.9 × 10 in floating point is not 9.
+  const mayMiss = Math.max(1, Math.floor((100 - config.minFullPercent) * stored.size / 100))
+
   // Deletion guard, before any write: a short full read must not delete reports.
-  // Integer arithmetic: 0.9 × 10 in floating point is not 9.
-  if (ran === 'full' && fetched.size * 100 < config.minFullPercent * stored.size) {
+  if (ran === 'full' && stored.size - fetched.size > mayMiss) {
     throw new Error(`full read returned ${fetched.size} of ${stored.size} stored; nothing deleted`)
   }
 
@@ -90,14 +98,14 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
 
   // A role's match. `keep` is the stored row of an unedited report: a person it found by a rule stays
   // (a newcomer with the same name does not pull a counting report back), unless a remembered answer now
-  // says otherwise or the person is gone from VG.
+  // says otherwise or the person is gone from VG or no longer holds the role.
   function resolve (role, parsed, keep) {
     const typed = parsed[role]
     const fresh = matchPerson({ role, typed, email: role === 'volunteer' ? parsed.volunteerEmail : null, villageId: parsed.villageId }, roster, remembered)
     if (keep && fresh.how !== 'remembered' && !fresh.ignore) {
       const pid = keep[`${role}PersonId`]
       const how = keep[`${role}Match`]
-      if (pid != null && RULE_MATCHES.has(how) && rosterIds.has(String(pid))) return { personId: String(pid), how }
+      if (pid != null && RULE_MATCHES.has(how) && holdsRole[role].has(String(pid))) return { personId: String(pid), how }
     }
     return fresh
   }
@@ -147,7 +155,7 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
   }
 
   // Second guard: even when the read looks whole, a full pass deletes no more than the share it may miss.
-  if (deletions.length * 100 > (100 - config.minFullPercent) * stored.size) {
+  if (deletions.length > mayMiss) {
     throw new Error(`full read would delete ${deletions.length} of ${stored.size} stored; nothing deleted`)
   }
 

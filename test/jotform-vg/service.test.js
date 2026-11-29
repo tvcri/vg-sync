@@ -44,7 +44,7 @@ function setup({ whoAmI, ping, runPass, cfg = config } = {}) {
     whoAmI: async (opts) => { calls.whoAmI++; calls.whoAmIOpts ??= opts; return whoAmI ? whoAmI(opts) : { username: 'vg-jotform' } },
     listPersons: () => hang(),
   }
-  const jotform = { ping: async () => { calls.ping++; return ping ? ping() : { status: 'ENABLED' } } }
+  const jotform = { ping: async (opts) => { calls.ping++; calls.pingOpts ??= opts; return ping ? ping() : { status: 'ENABLED' } } }
   const deps = {
     vg, jotform, stdout: (t) => out.push(t), now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer,
     sleep: async (ms) => { sleeps.push(ms) }, onFatal: (e) => calls.fatal.push(e),
@@ -110,6 +110,13 @@ test('startup asks VG with a 15-second timeout', async () => {
   const s = setup()
   const svc = await start(s)
   assert.deepEqual(s.calls.whoAmIOpts, { timeoutMs: 15_000 })
+  await svc.stop()
+})
+
+test('startup asks JotForm with a 15-second timeout too', async () => {
+  const s = setup()
+  const svc = await start(s)
+  assert.deepEqual(s.calls.pingOpts, { timeoutMs: 15_000 })
   await svc.stop()
 })
 

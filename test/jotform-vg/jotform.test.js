@@ -68,6 +68,15 @@ test('a timeout is reported plainly', async () => {
   await assert.rejects(() => reader.listAll(), /timed out/)
 })
 
+test('ping takes its own timeout', async () => {
+  // A fetch that never answers until its signal aborts.
+  const fetchImpl = (url, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(init.signal.reason))
+  })
+  const reader = createJotformReader({ apiKey: 'k', formId: '1', fetchImpl })
+  await assert.rejects(() => reader.ping({ timeoutMs: 20 }), /timed out after 0\.02 s/)
+})
+
 test('ping returns the form status', async () => {
   const { calls, reader } = setup([json(200, { responseCode: 200, content: { id: '111', title: 'T', status: 'ENABLED' } })])
   assert.deepEqual(await reader.ping(), { status: 'ENABLED' })

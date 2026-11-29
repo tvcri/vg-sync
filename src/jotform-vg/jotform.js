@@ -9,15 +9,16 @@ const FIELDS = ['created_at', 'updated_at']
 export function createJotformReader({ apiKey, formId, fetchImpl = fetch, timeoutMs = 60_000, baseUrl = BASE }) {
   const formPath = `/form/${encodeURIComponent(formId)}`
 
-  // GET with a deadline; returns the body's content. Non-2xx and a body responseCode other than 200 throw.
-  async function get(path, params = {}) {
+  // GET with a deadline (the reader's, unless the caller gives its own); returns the body's content.
+  // Non-2xx and a body responseCode other than 200 throw.
+  async function get(path, params = {}, { timeoutMs: ms = timeoutMs } = {}) {
     const url = new URL(baseUrl + path)
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v))
     let res
     try {
-      res = await fetchImpl(url, { method: 'GET', headers: { APIKEY: apiKey }, signal: AbortSignal.timeout(timeoutMs) })
+      res = await fetchImpl(url, { method: 'GET', headers: { APIKEY: apiKey }, signal: AbortSignal.timeout(ms) })
     } catch (err) {
-      if (err?.name === 'TimeoutError') throw new Error(`JotForm GET ${path} timed out after ${timeoutMs / 1000} s`)
+      if (err?.name === 'TimeoutError') throw new Error(`JotForm GET ${path} timed out after ${ms / 1000} s`)
       throw err
     }
     const text = await res.text()
@@ -54,9 +55,9 @@ export function createJotformReader({ apiKey, formId, fetchImpl = fetch, timeout
       return listPages({ [`${field}:gt`]: after })
     },
     listAll: () => listPages(null),
-    // The form's status (e.g. 'ENABLED'), for the start-up check.
-    async ping() {
-      return { status: (await get(formPath)).status }
+    // The form's status (e.g. 'ENABLED'), for the start-up check, which passes its own per-try timeout.
+    async ping({ timeoutMs: ms } = {}) {
+      return { status: (await get(formPath, {}, ms === undefined ? {} : { timeoutMs: ms })).status }
     },
   }
 }

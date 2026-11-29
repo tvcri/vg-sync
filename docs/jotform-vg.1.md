@@ -45,12 +45,14 @@ only when `WRITE_VG=true`.
 A **change pass** asks JotForm for submissions created or updated after the
 cursor held in VG, minus `OVERLAP_MINUTES`. A **full pass** reads every
 submission, and also deletes the VG reports that JotForm no longer lists. If
-JotForm returned too few of the stored reports (fewer than `MIN_FULL_PERCENT`
-percent of them), it writes nothing and fails with
+JotForm returned too few of the stored reports (more missing than the
+`100 − MIN_FULL_PERCENT` percent it may miss, and always at least one), it
+writes nothing and fails with
 `full read returned <n> of <m> stored; nothing deleted`. If the read looks
-whole but would still delete more than the rest of that share, it writes
-nothing and fails with `full read would delete <n> of <m> stored; nothing
-deleted`. See SAFETY for recovery.
+whole but would still delete more than that, it writes nothing and fails
+with `full read would delete <n> of <m> stored; nothing deleted`. One
+missing report is always allowed, so a small table, or `MIN_FULL_PERCENT=100`,
+can still lose a report deleted in JotForm. See SAFETY for recovery.
 
 **`--once change|full`**. One pass by hand, then exit. It is a dry run unless
 `WRITE_VG=true`. Safe to run beside the service only when dry.
@@ -81,7 +83,7 @@ Required: `JOTFORM_API_KEY` (unless `JOTFORM_MOCK` is set), `JOTFORM_FORM_ID`,
 | `CHANGE_EVERY_MINUTES` | 5 (max 1440) | Minutes from the end of one job to the next change pass. |
 | `FULL_RUN_UTC` | `08:00` | Time of the nightly full pass (UTC; 03:00 Eastern in winter). |
 | `OVERLAP_MINUTES` | 120 (at least 60) | A change pass reads from the cursor minus this. Covers the hour repeated when clocks fall back. |
-| `MIN_FULL_PERCENT` | 90 (1 to 100) | A full read that would delete more than the rest of this share of the stored reports deletes none and fails. |
+| `MIN_FULL_PERCENT` | 90 (1 to 100) | A full read that would delete more than the rest of this share of the stored reports (and always more than one) deletes none and fails. |
 | `DATE_AHEAD_DAYS` | 1 | A visit date this many days after the report is questionable (held `date`). |
 | `DATE_BEHIND_DAYS` | 90 | A visit date more than this many days before the report is questionable. |
 | `RUN_TIMEOUT_MINUTES` | 30 (max 1440) | A longer pass is stopped and fails. |
