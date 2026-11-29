@@ -513,3 +513,29 @@ test('a submission in both lists is kept as the copy with the later updated_at',
   assert.equal(vg.db.get(sid(2)).timeSpentMinutes, 75)
   assert.equal(vg.db.get(sid(2)).jotformUpdatedAt, '2026-11-01 11:00:00')
 })
+
+test('an ignored report stays on its name hold across passes, and taking it back puts it back to waiting', async () => {
+  const state = { submissions: [sub(1, { answers: member('Pat', 'Smith') }), sub(2, { answers: member('Pat', 'Smith') })] }
+  const jf = jotformOver(state)
+  const vg = fakeVg()
+  await pass('full', jf, vg)
+  const hold = () => vg.calls.holds.at(-1).find((h) => h.kind === 'name')
+  assert.deepEqual([hold().detail.reportCount, hold().detail.ignoredCount], [2, 0])
+
+  // Staff ignore report 2 on the holds page (VG stores the decision), then the sync runs.
+  vg.db.get(sid(2)).decision = 'ignore'
+  await pass('change', jf, vg)
+  assert.equal(vg.db.get(sid(2)).held, 'ignored')
+  assert.deepEqual([hold().detail.reportCount, hold().detail.ignoredCount, hold().detail.submissionIds], [1, 1, [sid(1), sid(2)]])
+
+  // Ignore the last one too: the hold stays open, listing both.
+  vg.db.get(sid(1)).decision = 'ignore'
+  await pass('full', jf, vg)
+  assert.deepEqual([hold().detail.reportCount, hold().detail.ignoredCount], [0, 2])
+
+  // Staff take back the ignore on report 1: it waits on the name again.
+  vg.db.get(sid(1)).decision = null
+  await pass('change', jf, vg)
+  assert.equal(vg.db.get(sid(1)).held, 'name')
+  assert.deepEqual([hold().detail.reportCount, hold().detail.ignoredCount], [1, 1])
+})

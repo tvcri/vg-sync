@@ -192,7 +192,7 @@ replaces the row, and the change is in `audit_event`.
 | `kind` | `name` (one per role + nameKey + villageId), `date` (one per submission), or `unreadable` (one per submission, for the engineer). |
 | `role`, `nameKey`, `villageId`, `rawName` | For `name` holds. `rawName` is one typed spelling, for display. |
 | `submissionId` | For `date` and `unreadable` holds. |
-| `detail` | JSON. For a name hold: `candidates` (person ids, possibly empty), `reportCount`, `submissionIds` (the reports it covers, in the order sent), `firstVisit`, `lastVisit`, `email` if one is on the reports. For a date hold: `visitDate`, `submittedAt`, `rule`. |
+| `detail` | JSON. For a name hold: `candidates` (person ids, possibly empty), `reportCount` (reports waiting on the name), `ignoredCount` (reports staff ignored one by one), `submissionIds` (both kinds, in the order sent), `firstVisit`, `lastVisit`, `email` if one is on the reports. For a date hold: `visitDate`, `submittedAt`, `rule`. |
 | `state` | `open` or `closed`. The sync closes a hold when its cause goes away (a resolution arrived, the report was edited or deleted). |
 | `firstSeenAt`, `lastSeenAt`, `closedAt` | |
 
@@ -350,6 +350,15 @@ After each pass, the sync sends the complete set of open holds. A name hold
 covers every report with that role, key and village; `detail.reportCount`
 says how many. Holds no longer present (the reports were edited, deleted
 or resolved) are closed by VG. The sync never resolves a hold itself.
+
+A report staff ignore one by one (its `decision`, set from the holds page)
+stops waiting on the name but stays listed on the hold, counted in
+`detail.ignoredCount`, so the page can take the ignore back for as long as
+the hold is open. A name hold stays open while it lists any report, even if
+staff ignored them all; answering the name (a person, or ignore the name)
+closes it. (Changed 2026-11-29: before, an ignored report left the hold at
+the next pass, and the hold closed with its last report, so Undo lasted
+only until the sync ran.)
 
 ### Logs and alerts
 

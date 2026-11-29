@@ -92,19 +92,38 @@ test('three reports from one unmatched name make one name hold', () => {
   assert.equal(h.nameKey, nameKey('Jon Doe'))
   assert.equal(h.villageId, '4')
   assert.equal(h.rawName, 'Jon Doe')
-  assert.deepEqual(h.detail, { candidates: ['5', '6'], reportCount: 3, submissionIds: ['1', '2', '3'], firstVisit: '2026-11-02', lastVisit: '2026-11-18', email: 'a@example.org' })
+  assert.deepEqual(h.detail, { candidates: ['5', '6'], reportCount: 3, ignoredCount: 0, submissionIds: ['1', '2', '3'], firstVisit: '2026-11-02', lastVisit: '2026-11-18', email: 'a@example.org' })
 })
 
-test('a report staff ignored leaves its name hold; ignoring the last one leaves no hold', () => {
-  const ignored = (id, o) => {
-    const p = parsed({ id, ...o })
-    return { parsed: p, row: decideRow(p, miss(), ok('8'), 'ignore', settings), volunteerResult: miss(), memberResult: ok('8') }
-  }
-  assert.equal(ignored('2', {}).row.held, 'ignored')
-  const holds = collectHolds([entry('1', {}, miss(), ok('8')), ignored('2', { visitDate: '2026-11-18' })])
+// A report staff ignored (its decision) stays listed on its name hold, so the holds page can take the ignore
+// back for as long as the hold is open. It no longer counts as waiting on the name.
+const staffIgnored = (id, o = {}) => {
+  const p = parsed({ id, ...o })
+  return { parsed: p, row: decideRow(p, miss(), ok('8'), 'ignore', settings), volunteerResult: miss(), memberResult: ok('8') }
+}
+
+test('a report staff ignored stays listed on its name hold but is not counted as waiting', () => {
+  assert.equal(staffIgnored('2').row.held, 'ignored')
+  const holds = collectHolds([entry('1', {}, miss(), ok('8')), staffIgnored('2', { visitDate: '2026-11-18' })])
   assert.equal(holds.length, 1)
-  assert.deepEqual([holds[0].detail.reportCount, holds[0].detail.submissionIds], [1, ['1']])
-  assert.equal(collectHolds([ignored('1', {}), ignored('2', {})]).length, 0)
+  const d = holds[0].detail
+  assert.deepEqual([d.reportCount, d.ignoredCount, d.submissionIds], [1, 1, ['1', '2']])
+})
+
+test('a name hold whose reports staff all ignored stays open, so the last ignore can be taken back', () => {
+  const holds = collectHolds([staffIgnored('1'), staffIgnored('2')])
+  assert.equal(holds.length, 1)
+  assert.deepEqual([holds[0].detail.reportCount, holds[0].detail.ignoredCount, holds[0].detail.submissionIds], [0, 2, ['1', '2']])
+})
+
+test('a report ignored by a remembered answer, or with both names matched, is on no name hold', () => {
+  // The volunteer name is ignored (a name answer), so the report is not the member hold's to undo.
+  const byName = entry('1', {}, { ignore: true }, miss())
+  assert.equal(byName.row.held, 'ignored')
+  // An ignored date: both names matched, so no name hold lists it.
+  const p = parsed({ id: '2' })
+  const byDate = { parsed: p, row: decideRow(p, ok('7'), ok('8'), 'ignore', settings), volunteerResult: ok('7'), memberResult: ok('8') }
+  assert.deepEqual(collectHolds([byName, byDate]), [])
 })
 
 test('both names unmatched gives two holds; date and unreadable holds; sorted', () => {

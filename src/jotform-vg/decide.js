@@ -119,8 +119,11 @@ function compareIds (a, b) {
 
 const unmatched = (r) => r && !r.ignore && r.personId == null
 
-// Holds for PUT /friends/sync/holds. Name holds come only from reports held for 'name' (an unreadable,
-// ignored or date-held report is not waiting on a name). Output is sorted so tests and logs are stable.
+// Holds for PUT /friends/sync/holds. Name holds come from reports held for 'name', and also list the reports
+// staff ignored one by one (their decision, not a name answer) whose name is still unmatched: listed, the
+// holds page can take the ignore back for as long as the hold is open. `reportCount` counts only the reports
+// still waiting on the name; `ignoredCount` the others. A name hold stays open while it lists any report,
+// so ignoring the last one does not close it. Output is sorted so tests and logs are stable.
 // `priorReasons` (Map of submission id to reason, from the open unreadable holds) restores the reason of a
 // stored unreadable row, whose reason cannot be recomputed.
 export function collectHolds (decided, { priorReasons = new Map() } = {}) {
@@ -129,7 +132,9 @@ export function collectHolds (decided, { priorReasons = new Map() } = {}) {
   // Oldest report first, so the typed spelling and email kept do not depend on input order.
   const ordered = [...decided].sort((x, y) => (x.parsed.submittedAt < y.parsed.submittedAt ? -1 : x.parsed.submittedAt > y.parsed.submittedAt ? 1 : compareIds(x.parsed.id, y.parsed.id)))
   for (const { parsed, row, volunteerResult, memberResult } of ordered) {
-    if (row.held === 'name') {
+    // Ignored by staff's decision on the report, not by a name answer for either name.
+    const staffIgnored = row.held === 'ignored' && !volunteerResult?.ignore && !memberResult?.ignore
+    if (row.held === 'name' || staffIgnored) {
       for (const [role, result, typed] of [['volunteer', volunteerResult, parsed.volunteer], ['member', memberResult, parsed.member]]) {
         if (!unmatched(result)) continue
         const key = nameKey(typed?.raw)
@@ -140,12 +145,13 @@ export function collectHolds (decided, { priorReasons = new Map() } = {}) {
         if (!h) {
           h = {
             kind: 'name', role, nameKey: key, villageId, rawName: typed?.raw ?? '',
-            detail: { candidates: new Set(), reportCount: 0, submissionIds: [], firstVisit: null, lastVisit: null, email: null }
+            detail: { candidates: new Set(), reportCount: 0, ignoredCount: 0, submissionIds: [], firstVisit: null, lastVisit: null, email: null }
           }
           names.set(id, h)
         }
         for (const c of result.candidates ?? []) h.detail.candidates.add(String(c))
-        h.detail.reportCount++
+        if (staffIgnored) h.detail.ignoredCount++
+        else h.detail.reportCount++
         h.detail.submissionIds.push(String(row.id)) // in the order sent: the holds page lists the hold's reports
         const v = parsed.visitDate
         if (v != null) {
