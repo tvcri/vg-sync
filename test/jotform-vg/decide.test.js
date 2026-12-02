@@ -76,7 +76,15 @@ test('rowsDiffer', () => {
   assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['9', '10'] }), false)
   assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['10', '9'] }), false)
   assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['9'] }), true)
-  assert.equal(rowsDiffer({ ...split, memberPersonIds: null }, { ...split, memberPersonIds: [] }), false)
+  // a row stored by a VG without multi-member support has no memberPersonIds: its memberPersonId stands in
+  const single = decideRow(parsed(), ok('7'), ok('8'), null, settings)
+  assert.deepEqual(single.memberPersonIds, ['8'])
+  const old = { ...single }
+  delete old.memberPersonIds
+  assert.equal(rowsDiffer(old, single), false)
+  assert.equal(rowsDiffer({ ...old, memberPersonIds: null }, single), false)
+  assert.equal(rowsDiffer({ ...single, memberPersonIds: ['1', '3'] }, { ...single, memberPersonIds: ['3', '1'] }), false)
+  assert.equal(rowsDiffer({ ...single, memberPersonIds: ['1'], memberPersonId: '1' }, { ...single, memberPersonIds: ['1', '3'], memberPersonId: '1' }), true)
   assert.deepEqual(decideRow(parsed(), ok('7'), miss(), null, settings).memberPersonIds, [])
   // a legacy row with empty match columns and name parts is detected
   assert.equal(rowsDiffer(a, { ...a, volunteerMatch: null, memberMatch: null, volunteerFirst: null, memberFirst: null }), true)

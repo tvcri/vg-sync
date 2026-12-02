@@ -104,9 +104,7 @@ function sameColumn (col, x, y) {
     return a.length === b.length && a.every((v, i) => v === b[i])
   }
   if (col === 'memberPersonIds') {
-    const a = sortIds(x ?? [])
-    const b = sortIds(y ?? [])
-    return a.length === b.length && a.every((v, i) => v === b[i])
+    return false // compared via effectiveMembers in rowsDiffer
   }
   if (col === 'id' || col.endsWith('PersonId') || col === 'villageId') {
     return (x === null ? null : String(x)) === (y === null ? null : String(y))
@@ -115,8 +113,17 @@ function sameColumn (col, x, y) {
 }
 
 // A stored null activityTypes equals [] on purpose: VG stores no activities as null.
+// A VG without multi-member support stores no memberPersonIds; its row names the member by memberPersonId.
+export function effectiveMembers (row) {
+  if (Array.isArray(row?.memberPersonIds)) return sortIds(row.memberPersonIds.map(String))
+  return row?.memberPersonId != null ? [String(row.memberPersonId)] : []
+}
+
 export function rowsDiffer (a, b) {
-  return COLUMNS.some((c) => !sameColumn(c, a?.[c], b?.[c]))
+  const ea = effectiveMembers(a)
+  const eb = effectiveMembers(b)
+  if (ea.length !== eb.length || ea.some((v, i) => v !== eb[i])) return true
+  return COLUMNS.some((c) => c !== 'memberPersonIds' && !sameColumn(c, a?.[c], b?.[c]))
 }
 
 function compareIds (a, b) {
