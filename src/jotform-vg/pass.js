@@ -105,7 +105,7 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
     if (keep && fresh.how !== 'remembered' && !fresh.ignore) {
       const pid = keep[`${role}PersonId`]
       const how = keep[`${role}Match`]
-      if (pid != null && RULE_MATCHES.has(how) && holdsRole[role].has(String(pid))) return { personId: String(pid), how }
+      if (pid != null && RULE_MATCHES.has(how) && holdsRole[role].has(String(pid))) return { personId: String(pid), personIds: [String(pid)], how }
     }
     return fresh
   }
@@ -124,7 +124,10 @@ export async function runPass (kind, { jotform, vg, config, stdout = console.log
     if (parsed === null) return null
     const result = (role) => {
       const pid = s[`${role}PersonId`]
-      if (pid != null) return { personId: String(pid), how: s[`${role}Match`] ?? null }
+      if (pid != null) {
+        const personIds = role === 'member' && s.memberPersonIds?.length ? s.memberPersonIds.map(String) : [String(pid)]
+        return { personId: String(pid), personIds, how: s[`${role}Match`] ?? null }
+      }
       const fresh = matchPerson({ role, typed: parsed[role], email: role === 'volunteer' ? parsed.volunteerEmail : null, villageId: parsed.villageId }, roster, remembered)
       return { personId: null, candidates: fresh.candidates ?? [] }
     }

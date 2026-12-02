@@ -47,7 +47,7 @@ test('row shape: strings, null ignore columns, no decision', () => {
   assert.equal(r.volunteerMatch, null)
   assert.equal(r.memberPersonId, '8')
   assert.equal(r.memberMatch, 'email')
-  assert.equal(Object.keys(r).length, 24)
+  assert.equal(Object.keys(r).length, 25)
   assert.ok(!('decision' in r))
 })
 
@@ -70,6 +70,14 @@ test('rowsDiffer', () => {
   assert.equal(rowsDiffer(a, { ...a, activityTypes: ['pet', 'dining'] }), false)
   assert.equal(rowsDiffer({ ...a, activityOther: null }, { ...a, activityOther: undefined }), false)
   assert.equal(rowsDiffer(a, { ...a, memberPersonId: 8, id: 1001 }), false)
+  const split = decideRow(parsed(), ok('7'), { personId: '10', personIds: ['10', '9'], how: 'remembered' }, null, settings)
+  assert.deepEqual(split.memberPersonIds, ['9', '10'])
+  assert.equal(split.memberPersonId, '9')
+  assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['9', '10'] }), false)
+  assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['10', '9'] }), false)
+  assert.equal(rowsDiffer(split, { ...split, memberPersonIds: ['9'] }), true)
+  assert.equal(rowsDiffer({ ...split, memberPersonIds: null }, { ...split, memberPersonIds: [] }), false)
+  assert.deepEqual(decideRow(parsed(), ok('7'), miss(), null, settings).memberPersonIds, [])
   // a legacy row with empty match columns and name parts is detected
   assert.equal(rowsDiffer(a, { ...a, volunteerMatch: null, memberMatch: null, volunteerFirst: null, memberFirst: null }), true)
 })
