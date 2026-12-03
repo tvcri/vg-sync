@@ -539,3 +539,20 @@ test('an ignored report stays on its name hold across passes, and taking it back
   assert.equal(vg.db.get(sid(1)).held, 'name')
   assert.deepEqual([hold().detail.reportCount, hold().detail.ignoredCount], [1, 1])
 })
+
+test('a remembered split sends every member, and an unchanged split report makes no PUT', async () => {
+  const jf = jotformOver({ submissions: [sub(1), sub(20)] })
+  const vg = fakeVg()
+  vg.nameMatches.push({ role: 'member', nameKey: 'john roe', villageId: '41', personId: '102', personIds: ['103', '102'], ignore: false })
+  await pass('full', jf, vg)
+  const row = vg.db.get(sid(1))
+  assert.equal(row.memberPersonId, '102')
+  assert.deepEqual(row.memberPersonIds, ['102', '103'])
+  assert.equal(row.memberMatch, 'remembered')
+  reset(vg)
+  await pass('full', jf, vg)
+  assert.deepEqual(vg.calls.put, [])
+  // A change pass re-matching the report from storage (outside the window) also sends nothing.
+  await pass('change', jotformOver({ submissions: [sub(20)] }), vg)
+  assert.deepEqual(vg.calls.put, [])
+})

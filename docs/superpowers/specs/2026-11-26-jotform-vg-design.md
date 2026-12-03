@@ -223,7 +223,7 @@ Paths are a proposal; follow the app's OpenAPI conventions.
 | `GET /friends/sync/submissions` | sync | Every row's `id`, `jotformCreatedAt`, `jotformUpdatedAt`, typed names and parts, email, village, visit date, match columns, `held`, `decision`. For the nightly compare and for re-matching without asking JotForm. |
 | `PUT /friends/sync/submissions/{id}` | sync | Insert or replace one report (all columns above except `decision*`, which it never touches). |
 | `DELETE /friends/sync/submissions/{id}` | sync | Remove a report deleted in JotForm. |
-| `GET /friends/sync/name-matches` | sync | All remembered answers. |
+| `GET /friends/sync/name-matches` | sync | All remembered answers. A member answer may be a split: `personIds` lists every member (sorted), and the sync sends them as `memberPersonIds` (with `memberPersonId` the first) in the submission PUT. |
 | `PUT /friends/sync/holds` | sync | Upsert open holds by subject and close the ones not in the body: the full set of open holds after a pass. |
 | `GET /friends/sync/holds` | staff | Holds, with the persons named in `candidates` (as `/sync/holds` returns them). Filter by `state`. |
 | `POST /friends/sync/holds/{holdId}/resolution` | staff | Name hold: `{ personId }` or `{ ignore: true }`, which writes `fcv_name_match`; or `{ submissionId, ignore }`, which ignores one of the hold's reports (or with `ignore: false` takes that back) and leaves the name open. Date hold: `{ accept: true }` or `{ ignore: true }`. Both report-level answers set `decision*` on the report. |

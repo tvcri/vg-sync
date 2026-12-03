@@ -8,6 +8,14 @@ const PRIVACY_HINT = ' (the service account has not acknowledged the privacy rul
 const FORBIDDEN_HINT =
   ' (check that the service account has a role grant, a privacy acknowledgement, and the scope in VG_SCOPE)'
 
+// memberPersonIds goes out only for a split report (2+ members); otherwise VG derives it from memberPersonId,
+// so a VG without multi-member support still accepts the PUT.
+function putBody (row) {
+  if (!row || !Array.isArray(row.memberPersonIds) || row.memberPersonIds.length >= 2) return row
+  const { memberPersonIds, ...rest } = row
+  return rest
+}
+
 function httpError(message, status, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra })
 }
@@ -107,7 +115,7 @@ export function createVgClient({ apiUrl, oidcUrl, clientId, clientSecret, scope,
     listVillages: () => get('/villages'),
     getState: () => get('/friends/sync/state'),
     listSubmissions: () => get('/friends/sync/submissions'),
-    putSubmission: (id, row) => request('PUT', submissionPath(id), row),
+    putSubmission: (id, row) => request('PUT', submissionPath(id), putBody(row)),
     deleteSubmission: (id) => request('DELETE', submissionPath(id)),
     listNameMatches: () => get('/friends/sync/name-matches'),
     putHolds: (holds) => request('PUT', '/friends/sync/holds', holds),

@@ -1,9 +1,10 @@
 // Decides a report's row (what VG stores) and collects the holds staff must settle. Pure: no I/O.
 import { nameKey } from './names.js'
+import { sortIds } from './match.js'
 
 const COLUMNS = [
   'id', 'villageId', 'villageName', 'volunteerPersonId', 'rawVolunteerName', 'volunteerFirst', 'volunteerLast',
-  'volunteerEmail', 'memberPersonId', 'rawMemberName', 'memberFirst', 'memberLast', 'visitDate',
+  'volunteerEmail', 'memberPersonId', 'memberPersonIds', 'rawMemberName', 'memberFirst', 'memberLast', 'visitDate',
   'timeSpentMinutes', 'contactType', 'activityTypes', 'activityOther', 'notes', 'reportingTag', 'submittedAt',
   'jotformUpdatedAt', 'volunteerMatch', 'memberMatch', 'held'
 ]
@@ -22,6 +23,8 @@ export function questionableDate (visitDate, submittedAt, { aheadDays, behindDay
 
 const isIgnore = (r) => r?.ignore === true
 const personOf = (r) => (r && r.personId != null ? String(r.personId) : null)
+// Every person a result names, sorted; a split lists several. A hold or ignore names none.
+const personsOf = (r) => (personOf(r) === null ? [] : sortIds(r.personIds?.length ? r.personIds : [r.personId]))
 const howOf = (r) => (r && r.personId != null ? (r.how ?? null) : null)
 
 export function decideRow (parsed, volunteerMatch, memberMatch, decision, settings) {
@@ -40,7 +43,8 @@ export function decideRow (parsed, volunteerMatch, memberMatch, decision, settin
     volunteerFirst: parsed.volunteer?.first ?? null,
     volunteerLast: parsed.volunteer?.last ?? null,
     volunteerEmail: parsed.volunteerEmail ?? null,
-    memberPersonId: personOf(memberMatch),
+    memberPersonId: personsOf(memberMatch)[0] ?? null,
+    memberPersonIds: personsOf(memberMatch),
     rawMemberName: parsed.member?.raw ?? null,
     memberFirst: parsed.member?.first ?? null,
     memberLast: parsed.member?.last ?? null,
@@ -99,6 +103,9 @@ function sameColumn (col, x, y) {
     const b = y ?? []
     return a.length === b.length && a.every((v, i) => v === b[i])
   }
+  if (col === 'memberPersonIds') {
+    return false // compared via effectiveMembers in rowsDiffer
+  }
   if (col === 'id' || col.endsWith('PersonId') || col === 'villageId') {
     return (x === null ? null : String(x)) === (y === null ? null : String(y))
   }
@@ -106,8 +113,17 @@ function sameColumn (col, x, y) {
 }
 
 // A stored null activityTypes equals [] on purpose: VG stores no activities as null.
+// A VG without multi-member support stores no memberPersonIds; its row names the member by memberPersonId.
+export function effectiveMembers (row) {
+  if (Array.isArray(row?.memberPersonIds)) return sortIds(row.memberPersonIds.map(String))
+  return row?.memberPersonId != null ? [String(row.memberPersonId)] : []
+}
+
 export function rowsDiffer (a, b) {
-  return COLUMNS.some((c) => !sameColumn(c, a?.[c], b?.[c]))
+  const ea = effectiveMembers(a)
+  const eb = effectiveMembers(b)
+  if (ea.length !== eb.length || ea.some((v, i) => v !== eb[i])) return true
+  return COLUMNS.some((c) => c !== 'memberPersonIds' && !sameColumn(c, a?.[c], b?.[c]))
 }
 
 function compareIds (a, b) {

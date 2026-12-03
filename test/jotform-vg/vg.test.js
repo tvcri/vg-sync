@@ -114,6 +114,17 @@ test('putSubmission sends JSON with the id kept as a string in the URL', async (
   assert.equal(calls[2].url.pathname, '/api/friends/sync/submissions/a%2Fb%20%3F')
 })
 
+test('putSubmission omits memberPersonIds for a single member and sends the list for a split', async () => {
+  const calls = []
+  const vg = make([tok(), { body: {} }, { body: {} }, { body: {} }], calls)
+  await vg.putSubmission(ID, { memberPersonId: '8', memberPersonIds: ['8'] })
+  await vg.putSubmission(ID, { memberPersonId: null, memberPersonIds: [] })
+  await vg.putSubmission(ID, { memberPersonId: '1', memberPersonIds: ['1', '3'] })
+  assert.deepEqual(JSON.parse(calls[1].init.body), { memberPersonId: '8' })
+  assert.deepEqual(JSON.parse(calls[2].init.body), { memberPersonId: null })
+  assert.deepEqual(JSON.parse(calls[3].init.body), { memberPersonId: '1', memberPersonIds: ['1', '3'] })
+})
+
 test('deleteSubmission handles an empty 204', async () => {
   const calls = []
   const vg = make([tok(), { status: 204 }], calls)
